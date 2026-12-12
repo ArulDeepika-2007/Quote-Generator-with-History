@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quote Generator with History</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%231e1b4b'/%3E%3Ctext x='50%25' y='58%25' text-anchor='middle' font-family='Georgia,serif' font-size='44' font-weight='bold' fill='url(%23g)'%3E%E2%80%9C%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+    <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+    <main class="container">
+        <header class="page-header">
+            <span class="eyebrow">Daily Inspiration &bull; Persistent Archive</span>
+            <h1>Quote Generator</h1>
+            <p class="subtitle">Discover thoughtful quotes and preserve every unique gem in your local SQLite history.</p>
+        </header>
+
+        <section class="quote-spotlight" aria-label="Featured Quote">
+            <div class="quote-card" id="quoteCard">
+                <div class="quote-card-top">
+                    <span class="quote-mark" aria-hidden="true">&ldquo;</span>
+                    <span class="status-pill" id="quoteStatusPill">
+                        {% if current_quote %}Latest Saved{% else %}Ready{% endif %}
+                    </span>
+                </div>
+
+                <blockquote class="quote-text" id="quoteText">
+                    {% if current_quote %}
+                        {{ current_quote.quote_text }}
+                    {% else %}
+                        Click "Generate New Quote" below to fetch an inspiring quote and save it to your history.
+                    {% endif %}
+                </blockquote>
+
+                <div class="quote-meta">
+                    <p class="quote-author" id="quoteAuthor">
+                        {% if current_quote %}
+                            &mdash; {{ current_quote.author }}
+                        {% else %}
+                            &mdash; Your Archive Awaits
+                        {% endif %}
+                    </p>
+                    <time class="quote-time" id="quoteTime"
+                        {% if current_quote %}data-timestamp="{{ current_quote.fetched_at }}"{% endif %}>
+                        {% if current_quote %}{{ current_quote.fetched_at }}{% endif %}
+                    </time>
+                </div>
+
+                <div class="error-banner" id="errorBanner" role="alert" hidden>
+                    <div class="error-content">
+                        <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <span id="errorMessage"></span>
+                    </div>
+                    <button type="button" class="error-dismiss" id="dismissErrorBtn" aria-label="Dismiss error message">&times;</button>
+                </div>
+
+                <div class="quote-actions">
+                    <button type="button" class="btn-primary" id="generateBtn">
+                        <span class="btn-spinner" id="btnSpinner" aria-hidden="true"></span>
+                        <svg class="btn-icon" id="btnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                            <path d="M16 16h5v5"></path>
+                        </svg>
+                        <span id="btnLabel">Generate New Quote</span>
+                    </button>
+
+                    <button type="button" class="btn-secondary" id="copyBtn" title="Copy quote to clipboard" {% if not current_quote %}disabled{% endif %}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span id="copyLabel">Copy</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="history-section" aria-label="Quote History">
+            <div class="history-header">
+                <div>
+                    <h2>Quote History</h2>
+                    <p class="history-subtitle">Latest 10 unique quotes persisted across restarts</p>
+                </div>
+                <span class="history-badge" id="historyBadge">
+                    {{ history|length }} shown &bull; {{ total_count }} total
+                </span>
+            </div>
+
+            <div class="history-list" id="historyList">
+                {% if history %}
+                    {% for item in history %}
+                        <article class="history-item">
+                            <p class="history-quote">&ldquo;{{ item.quote_text }}&rdquo;</p>
+                            <div class="history-item-footer">
+                                <span class="history-author">&mdash; {{ item.author }}</span>
+                                <time class="history-time" data-timestamp="{{ item.fetched_at }}">{{ item.fetched_at }}</time>
+                            </div>
+                        </article>
+                    {% endfor %}
+                {% else %}
+                    <div class="history-empty" id="historyEmpty">
+                        <p>No quotes saved yet. Click <strong>Generate New Quote</strong> above to start your collection.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
